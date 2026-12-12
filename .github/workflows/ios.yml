@@ -1,5 +1,8 @@
 name: iOS CI
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -115,3 +118,14 @@ jobs:
           path: ios/dist/RoamSocket.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish IPA as a release asset
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          gh release create "ipa-${GITHUB_SHA::8}" "ios/dist/RoamSocket.ipa#RoamSocket.ipa" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Unsigned IPA ${GITHUB_SHA::8}" \
+            --notes "Unsigned build of ${GITHUB_SHA}. Sign it before installing."
