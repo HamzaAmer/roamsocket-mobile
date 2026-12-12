@@ -1,0 +1,51 @@
+name: Publish IPA release
+
+# Temporary helper for the fork: takes the IPA artifact from the successful
+# a4d49a71 build and publishes it as a release asset, so the file can be
+# downloaded with a plain link instead of the artifacts zip.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the IPA artifact from the a4d49a71 build
+        uses: actions/download-artifact@v4
+        with:
+          name: RoamSocket-IPA
+          path: dist
+          run-id: 48921228408
+          github-token: ${{ github.token }}
+
+      - name: Check the IPA is there
+        run: |
+          set -euo pipefail
+          ls -la dist
+          test -f dist/RoamSocket.ipa
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Unsigned IPA built from the public roamsocket-mobile source.
+
+          - Source: https://github.com/roamsocket/roamsocket-mobile at commit a4d49a71c4f8eb0485910a13d6ce19819b6db3df
+          - Build: iOS CI run 48921228408, Release for generic/platform=iOS with CODE_SIGNING_ALLOWED=NO, no secrets
+          - Bundle: app.roamsocket.app, RoamSocket, version 1.0 (1), minimum iOS 17.0, widget extension included
+          - IPA: 40,203,246 bytes, sha256 de27b2df7f324f882c869b9155c950510f0c26c133e93cf85cdcda591382efa3
+
+          This build is unsigned, so iOS will refuse to install it directly. Sign it first with your usual tool, then install.
+
+          Temporary fork, kept only long enough to build and download this file.
+          NOTES
+          gh release create ipa-a4d49a71 "dist/RoamSocket.ipa#RoamSocket.ipa" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Unsigned IPA a4d49a71" \
+            --notes-file notes.md
